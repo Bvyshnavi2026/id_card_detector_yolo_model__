@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ID Card Detection System</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:         #0d1117;
+      --surface:    #161b22;
+      --surface2:   #21262d;
+      --border:     #30363d;
+      --text:       #e6edf3;
+      --muted:      #8b949e;
+      --accent:     #3b82f6;
+      --accent2:    #10b981;
+      --danger:     #f97316;
+      --warn:       #eab308;
+      --green:      #22c55e;
+      --red:        #ef4444;
+      --radius:     14px;
+      --radius-sm:  8px;
+      --shadow:     0 4px 24px rgba(0,0,0,0.5);
+    }
+    html { font-size: 15px; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+    a { color: var(--accent); text-decoration: none; }
+
+    /* ── Scrollbar ───────────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9px; }
+
+    /* ── Layout ──────────────────────────────────────────────────── */
+    .layout { display: flex; min-height: 100vh; }
+
+    /* ── Sidebar ─────────────────────────────────────────────────── */
+    .sidebar {
+      width: 280px; min-width: 280px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      padding: 0; overflow-y: auto;
+      position: sticky; top: 0; height: 100vh;
+    }
+    .sidebar-logo {
+      padding: 24px 20px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo h1 {
+      font-size: 1.2rem; font-weight: 800; letter-spacing: -0.3px;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .sidebar-logo p { color: var(--muted); font-size: 0.78rem; margin-top: 3px; }
+
+    .nav { padding: 16px 12px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: var(--radius-sm);
+      cursor: pointer; color: var(--muted);
+      font-size: 0.88rem; font-weight: 500;
+      transition: all .18s; border: none; background: none;
+      width: 100%; text-align: left;
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active {
+      background: rgba(59,130,246,.15);
+      color: var(--accent); border: 1px solid rgba(59,130,246,.25);
+    }
+    .nav-item .icon { font-size: 1.1rem; }
+
+    .sidebar-section { padding: 16px 20px; border-top: 1px solid var(--border); }
+    .sidebar-section h3 {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1px; color: var(--muted); margin-bottom: 14px;
+    }
+
+    /* ── Sliders ─────────────────────────────────────────────────── */
+    .slider-group { margin-bottom: 16px; }
+    .slider-group label {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.80rem; color: var(--muted); margin-bottom: 6px;
+    }
+    .slider-group label span { color: var(--accent); font-weight: 700; }
+    input[type=range] {
+      -webkit-appearance: none; width: 100%; height: 4px;
+      background: var(--border); border-radius: 2px; outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 14px; height: 14px;
+      border-radius: 50%; background: var(--accent); cursor: pointer;
+      box-shadow: 0 0 0 3px rgba(59,130,246,.2);
+    }
+
+    /* ── Status badge ────────────────────────────────────────────── */
+    .model-status {
+      margin: 12px 20px 20px;
+      padding: 10px 14px; border-radius: var(--radius-sm);
+      font-size: 0.78rem; font-weight: 600;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .model-status.ok  { background: rgba(34,197,94,.12); color: #4ade80; border: 1px solid rgba(34,197,94,.3); }
+    .model-status.err { background: rgba(239,68,68,.12);  color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+
+    /* ── Main ────────────────────────────────────────────────────── */
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* ── Top-bar ─────────────────────────────────────────────────── */
+    .topbar {
+      padding: 18px 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .topbar h2 { font-size: 1.05rem; font-weight: 700; }
+    .topbar p  { font-size: 0.80rem; color: var(--muted); margin-top: 2px; }
+    .badge-pill {
+      padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+      background: rgba(59,130,246,.15); color: var(--accent);
+      border: 1px solid rgba(59,130,246,.3);
+    }
+
+    /* ── Content ─────────────────────────────────────────────────── */
+    .content { padding: 28px 32px; flex: 1; overflow-y: auto; }
+
+    /* ── Pages ───────────────────────────────────────────────────── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── Drop Zone ───────────────────────────────────────────────── */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 56px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s;
+      background: var(--surface);
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(59,130,246,.05);
+    }
+    .drop-zone .dz-icon { font-size: 3.5rem; margin-bottom: 10px; }
+    .drop-zone h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 6px; }
+    .drop-zone p  { color: var(--muted); font-size: 0.85rem; }
+    .drop-zone em { color: var(--accent); font-style: normal; }
+    #fileInput { display: none; }
+
+    /* ── Btn ─────────────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 22px; border-radius: var(--radius-sm);
+      font-size: 0.88rem; font-weight: 700; cursor: pointer;
+      border: none; transition: all .18s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: #fff; box-shadow: 0 4px 12px rgba(59,130,246,.3);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(59,130,246,.4); }
+    .btn-secondary {
+      background: var(--surface2); color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-sm { padding: 7px 14px; font-size: 0.80rem; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; transform: none !important; }
+
+    /* ── Image grid ──────────────────────────────────────────────── */
+    .img-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; }
+    @media (max-width: 960px) { .img-grid { grid-template-columns: 1fr; } }
+    .img-panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .img-panel-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .img-panel-header h4 { font-size: 0.85rem; font-weight: 700; }
+    .img-panel-header span { font-size: 0.75rem; color: var(--muted); }
+    .img-panel img { width: 100%; display: block; }
+    .img-placeholder {
+      aspect-ratio: 4/3; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      color: var(--muted); gap: 10px; font-size: 0.85rem;
+    }
+    .img-placeholder .ph-icon { font-size: 3rem; }
+
+    /* ── Stats bar ───────────────────────────────────────────────── */
+    .stats-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 14px; margin-top: 24px;
+    }
+    @media (max-width: 800px) { .stats-bar { grid-template-columns: repeat(2,1fr); } }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px 20px; text-align: center;
+      transition: border-color .2s;
+    }
+    .stat-card:hover { border-color: var(--accent); }
+    .stat-val { font-size: 2.2rem; font-weight: 800; line-height: 1; }
+    .stat-lbl { font-size: 0.73rem; color: var(--muted); font-weight: 600;
+                text-transform: uppercase; letter-spacing: .6px; margin-top: 4px; }
+
+    /* ── Person table ────────────────────────────────────────────── */
+    .table-wrap {
+      margin-top: 24px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    }
+    .table-wrap h4 { padding: 14px 18px; font-size: 0.88rem; border-bottom: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    thead th {
+      padding: 10px 16px; text-align: left; font-weight: 700;
+      font-size: 0.72rem; text-transform: uppercase; letter-spacing: .6px;
+      color: var(--muted); background: var(--surface2);
+    }
+    tbody td { padding: 10px 16px; border-top: 1px solid var(--border); }
+    tbody tr:hover td { background: rgba(255,255,255,.02); }
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 0.72rem;
+    }
+    .s-detected  { background: rgba(34,197,94,.15);  color: #4ade80; border: 1px solid rgba(34,197,94,.3); }
+    .s-no_card   { background: rgba(239,68,68,.15);  color: #f87171; border: 1px solid rgba(239,68,68,.3); }
+    .s-uncertain { background: rgba(234,179,8,.15);  color: #facc15; border: 1px solid rgba(234,179,8,.3); }
+
+    /* ── Verdict banner ──────────────────────────────────────────── */
+    .verdict {
+      border-radius: var(--radius); padding: 20px 24px;
+      display: flex; align-items: center; gap: 16px; margin-top: 20px;
+    }
+    .verdict .v-icon { font-size: 2.4rem; }
+    .verdict h3 { font-size: 1.15rem; font-weight: 800; margin-bottom: 3px; }
+    .verdict p  { font-size: 0.85rem; opacity: .85; }
+    .v-green  { background: rgba(34,197,94,.12);  border: 1.5px solid rgba(34,197,94,.35); }
+    .v-red    { background: rgba(239,68,68,.12);  border: 1.5px solid rgba(239,68,68,.35); }
+    .v-yellow { background: rgba(234,179,8,.12);  border: 1.5px solid rgba(234,179,8,.35); }
+    .v-gray   { background: var(--surface2);      border: 1.5px solid var(--border); }
+
+    /* ── Camera ──────────────────────────────────────────────────── */
+    .cam-wrap {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+    }
+    .cam-header {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .cam-header h3 { font-size: 0.92rem; font-weight: 700; }
+    #camVideo, #camCanvas { width: 100%; display: block; }
+    #camCanvas { display: none; }
+    .cam-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); display: inline-block; }
+    .cam-dot.live { background: var(--green); animation: pulse 1.4s infinite; }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(34,197,94,.5); }
+      50%      { box-shadow: 0 0 0 6px rgba(34,197,94,.0); }
+    }
+    .cam-controls {
+      padding: 14px 18px; display: flex; gap: 10px;
+      border-top: 1px solid var(--border); flex-wrap: wrap;
+    }
+
+    /* ── Benchmark grid ──────────────────────────────────────────── */
+    .bench-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; margin-top: 20px; }
+    .bench-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      transition: border-color .2s;
+    }
+    .bench-card:hover { border-color: var(--accent); }
+    .bench-card img { width: 100%; display: block; aspect-ratio: 4/3; object-fit: cover; }
+    .bench-card-body { padding: 12px 14px; }
+    .bench-card-body h4 { font-size: 0.85rem; font-weight: 700; margin-bottom: 4px; }
+    .bench-card-body .result-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+
+    /* ── Spinner ─────────────────────────────────────────────────── */
+    .spinner-wrap {
+      position: absolute; inset: 0; background: rgba(13,17,23,.8);
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 14px; border-radius: var(--radius);
+      z-index: 10;
+    }
+    .spinner {
+      width: 40px; height: 40px; border: 4px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner-wrap p { color: var(--muted); font-size: 0.85rem; }
+    .relative { position: relative; }
+
+    /* ── Toast ───────────────────────────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 12px 18px;
+      font-size: 0.85rem; box-shadow: var(--shadow);
+      transform: translateY(80px); opacity: 0;
+      transition: all .3s; pointer-events: none;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { border-color: var(--green); color: #4ade80; }
+    #toast.error   { border-color: var(--red);   color: #f87171; }
+
+    /* ── Download btn ────────────────────────────────────────────── */
+    .dl-wrap { margin-top: 10px; text-align: right; }
+
+    /* ── Section title ───────────────────────────────────────────── */
+    .section-title { font-size: 1.05rem; font-weight: 800; margin-bottom: 4px; }
+    .section-sub   { color: var(--muted); font-size: 0.82rem; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- ═══════════════  SIDEBAR  ═══════════════ -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <h1>🪪 ID Detector</h1>
+      <p>YOLO Deep Learning Pipeline</p>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-item active" onclick="showPage('upload')">
+        <span class="icon">📤</span> Photo Upload
+      </button>
+      <button class="nav-item" onclick="showPage('camera')">
+        <span class="icon">📷</span> Live Camera
+      </button>
+      <button class="nav-item" onclick="showPage('benchmark')">
+        <span class="icon">📊</span> Benchmark Tests
+      </button>
+      <button class="nav-item" onclick="showPage('about')">
+        <span class="icon">📖</span> About
+      </button>
+    </nav>
+
+    <div class="sidebar-section">
+      <h3>Detection Settings</h3>
+      <div class="slider-group">
+        <label>Person Confidence <span id="lbl-pc">0.35</span></label>
+        <input type="range" id="sl-pc" min="0.1" max="0.9" step="0.05" value="0.35"
+               oninput="document.getElementById('lbl-pc').textContent=this.value">
+      </div>
+      <div class="slider-group">
+        <label>ID Card Confidence <span id="lbl-cc">0.70</span></label>
+        <input type="range" id="sl-cc" min="0.1" max="0.95" step="0.05" value="0.70"
+               oninput="document.getElementById('lbl-cc').textContent=parseFloat(this.value).toFixed(2)">
+        <div style="font-size:.68rem;color:var(--muted);margin-top:4px;">Strict floor: &lt; 0.70 always shows "No ID Card"</div>
+      </div>
+      <div class="slider-group">
+        <label>Min Frame Coverage <span id="lbl-rh">0.35</span></label>
+        <input type="range" id="sl-rh" min="0.1" max="0.6" step="0.05" value="0.35"
+               oninput="document.getElementById('lbl-rh').textContent=this.value">
+      </div>
+      <div class="slider-group">
+        <label>Blur Threshold <span id="lbl-bt">100</span></label>
+        <input type="range" id="sl-bt" min="10" max="300" step="10" value="100"
+               oninput="document.getElementById('lbl-bt').textContent=this.value">
+      </div>
+    </div>
+
+    <div id="modelStatus" class="model-status err">
+      <span>⏳</span> Checking model…
+    </div>
+  </aside>
+
+  <!-- ═══════════════  MAIN  ═══════════════ -->
+  <div class="main">
+
+    <!-- Top bar -->
+    <div class="topbar">
+      <div>
+        <h2 id="page-title">Photo Upload Detection</h2>
+        <p id="page-desc">Upload any image to detect ID card wearing status</p>
+      </div>
+      <span class="badge-pill" id="page-badge">📤 Upload</span>
+    </div>
+
+    <div class="content">
+
+      <!-- ═══  PAGE: UPLOAD  ═══ -->
+      <div class="page active" id="page-upload">
+        <p class="section-title">Upload a Photo</p>
+        <p class="section-sub">Drag & drop or click to browse. Supports JPG, JPEG, PNG.</p>
+
+        <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+          <div class="dz-icon">🖼️</div>
+          <h3>Drop your image here</h3>
+          <p>or <em>click to browse</em> your files</p>
+          <p style="margin-top:8px;font-size:.75rem;">JPG · JPEG · PNG</p>
+        </div>
+        <input type="file" id="fileInput" accept=".jpg,.jpeg,.png">
+
+        <!-- Preview + Result -->
+        <div class="img-grid" id="uploadGrid" style="display:none;">
+          <div class="img-panel">
+            <div class="img-panel-header">
+              <h4>Original Image</h4>
+              <span id="origInfo">—</span>
+            </div>
+            <img id="origImg" src="" alt="original">
+          </div>
+          <div class="img-panel relative">
+            <div class="img-panel-header">
+              <h4>Detection Result</h4>
+              <span id="elapsedInfo">—</span>
+            </div>
+            <div id="uploadSpinner" class="spinner-wrap" style="display:none;">
+              <div class="spinner"></div>
+              <p>Running YOLO detection…</p>
+            </div>
+            <div class="img-placeholder" id="resultPlaceholder">
+              <div class="ph-icon">🔍</div>
+              <p>Result will appear here</p>
+            </div>
+            <img id="resultImg" src="" alt="result" style="display:none;">
+            <div class="dl-wrap" id="dlWrap" style="display:none;">
+              <button class="btn btn-secondary btn-sm" onclick="rerunLastFile()" style="margin-right:6px;">🔄 Re-run</button>
+              <a id="dlLink" download="id_detection_result.jpg">
+                <button class="btn btn-secondary btn-sm">⬇️ Download</button>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div id="uploadStats" style="display:none;">
+          <div class="stats-bar">
+            <div class="stat-card"><div class="stat-val" id="u-tp" style="color:#3b82f6">—</div><div class="stat-lbl">👥 People</div></div>
+            <div class="stat-card"><div class="stat-val" id="u-dc" style="color:#22c55e">—</div><div class="stat-lbl">✅ Wearing ID</div></div>
+            <div class="stat-card"><div class="stat-val" id="u-nc" style="color:#f97316">—</div><div class="stat-lbl">❌ No ID Card</div></div>
+            <div class="stat-card"><div class="stat-val" id="u-uc" style="color:#eab308">—</div><div class="stat-lbl">⚠️ Uncertain</div></div>
+          </div>
+          <div class="table-wrap">
+            <h4>🔎 Per-Person Details</h4>
+            <table>
+              <thead><tr>
+                <th>Person</th><th>Status</th><th>ID Card</th>
+                <th>Card Conf.</th><th>Sharpness</th><th>Frame Cover</th><th>Reason</th>
+              </tr></thead>
+              <tbody id="uploadTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══  PAGE: CAMERA  ═══ -->
+      <div class="page" id="page-camera">
+        <p class="section-title">Live Camera Detection</p>
+        <p class="section-sub">Start your camera, then capture a frame to detect ID cards in real time.</p>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+          <!-- Live feed -->
+          <div class="cam-wrap">
+            <div class="cam-header">
+              <h3>🎥 Live Feed</h3>
+              <span><span class="cam-dot" id="camDot"></span> <span id="camStatus">Offline</span></span>
+            </div>
+            <video id="camVideo" autoplay playsinline muted></video>
+            <div class="cam-controls">
+              <button class="btn btn-primary" id="btnStart" onclick="startCamera()">▶ Start Camera</button>
+              <button class="btn btn-secondary" id="btnCapture" onclick="captureFrame()" disabled>📸 Capture</button>
+              <button class="btn btn-secondary" id="btnLive" onclick="toggleLiveDetect()" disabled>🟢 Auto (3-Frame)</button>
+              <button class="btn btn-secondary" id="btnStop" onclick="stopCamera()" disabled>⏹ Stop</button>
+            </div>
+          </div>
+
+          <!-- Result panel -->
+          <div class="cam-wrap relative">
+            <div class="cam-header">
+              <h3>🔍 Detection Result</h3>
+              <span id="camElapsed">—</span>
+            </div>
+            <div id="camSpinner" class="spinner-wrap" style="display:none;">
+              <div class="spinner"></div>
+              <p>Analysing frame…</p>
+            </div>
+            <div class="img-placeholder" id="camPlaceholder">
+              <div class="ph-icon">📷</div>
+              <p>Capture a frame to see results</p>
+            </div>
+            <img id="camResult" src="" style="display:none;">
+            <div class="cam-controls" id="camDlWrap" style="display:none;">
+              <a id="camDlLink" download="id_cam_result.jpg">
+                <button class="btn btn-secondary btn-sm">⬇️ Download Result</button>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hidden canvas for capture -->
+        <canvas id="camCanvas"></canvas>
+
+        <!-- Verdict -->
+        <div id="camVerdict" style="display:none;"></div>
+
+        <!-- Stats -->
+        <div id="camStats" style="display:none;">
+          <div class="stats-bar" style="margin-top:20px;">
+            <div class="stat-card"><div class="stat-val" id="c-tp" style="color:#3b82f6">—</div><div class="stat-lbl">👥 People</div></div>
+            <div class="stat-card"><div class="stat-val" id="c-dc" style="color:#22c55e">—</div><div class="stat-lbl">✅ Wearing ID</div></div>
+            <div class="stat-card"><div class="stat-val" id="c-nc" style="color:#f97316">—</div><div class="stat-lbl">❌ No ID Card</div></div>
+            <div class="stat-card"><div class="stat-val" id="c-uc" style="color:#eab308">—</div><div class="stat-lbl">⚠️ Uncertain</div></div>
+          </div>
+          <div class="table-wrap">
+            <h4>🔎 Per-Person Details</h4>
+            <table>
+              <thead><tr>
+                <th>Person</th><th>Status</th><th>ID Card</th>
+                <th>Card Conf.</th><th>Sharpness</th><th>Frame Cover</th><th>Reason</th>
+              </tr></thead>
+              <tbody id="camTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══  PAGE: BENCHMARK  ═══ -->
+      <div class="page" id="page-benchmark">
+        <p class="section-title">Benchmark Test Suite</p>
+        <p class="section-sub">Run detection on all built-in sample images to verify the pipeline.</p>
+
+        <div style="display:flex;gap:12px;margin-bottom:24px;">
+          <button class="btn btn-primary" onclick="runAllBenchmarks()" id="btnBench">
+            🚀 Run All Tests
+          </button>
+          <button class="btn btn-secondary" onclick="loadSamples()">
+            🔄 Refresh Sample List
+          </button>
+        </div>
+
+        <div id="benchGrid" class="bench-grid"></div>
+      </div>
+
+      <!-- ═══  PAGE: ABOUT  ═══ -->
+      <div class="page" id="page-about">
+        <p class="section-title">System Architecture</p>
+        <p class="section-sub">Four-stage deep learning pipeline for reliable ID card detection.</p>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-bottom:32px;">
+          <div class="stat-card" style="text-align:left;">
+            <div style="font-size:1.8rem;margin-bottom:8px;">🧍</div>
+            <h4 style="font-size:.9rem;margin-bottom:4px;">Stage 1 — Person Detection</h4>
+            <p style="font-size:.78rem;color:var(--muted);">Pretrained YOLOv11n on COCO dataset detects all humans in the scene, sorted left-to-right.</p>
+          </div>
+          <div class="stat-card" style="text-align:left;">
+            <div style="font-size:1.8rem;margin-bottom:8px;">🌫️</div>
+            <h4 style="font-size:.9rem;margin-bottom:4px;">Stage 2 — Blur & Distance Filter</h4>
+            <p style="font-size:.78rem;color:var(--muted);">Laplacian variance + frame-coverage ratio flags far-away or out-of-focus background people as UNCERTAIN.</p>
+          </div>
+          <div class="stat-card" style="text-align:left;">
+            <div style="font-size:1.8rem;margin-bottom:8px;">🪪</div>
+            <h4 style="font-size:.9rem;margin-bottom:4px;">Stage 3 — ID Card Detection</h4>
+            <p style="font-size:.78rem;color:var(--muted);">Fine-tuned YOLO model (best.pt) trained on ID badges and lanyards detects cards with high precision.</p>
+          </div>
+          <div class="stat-card" style="text-align:left;">
+            <div style="font-size:1.8rem;margin-bottom:8px;">📐</div>
+            <h4 style="font-size:.9rem;margin-bottom:4px;">Stage 4 — Geometric Association</h4>
+            <p style="font-size:.78rem;color:var(--muted);">Card centre must fall within the person's upper/mid torso bounding box (±10% horizontal, 10–98% vertical).</p>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="max-width:680px;">
+          <h4>Decision Logic</h4>
+          <table>
+            <thead><tr><th>Result</th><th>Condition</th></tr></thead>
+            <tbody>
+              <tr><td><span class="status-badge s-detected">✅ ID CARD DETECTED</span></td><td style="color:var(--muted);font-size:.8rem;">Card centre inside upper-body bounds of person</td></tr>
+              <tr><td><span class="status-badge s-no_card">❌ NO ID CARD</span></td><td style="color:var(--muted);font-size:.8rem;">No card detected within person's bounding region</td></tr>
+              <tr><td><span class="status-badge s-uncertain">⚠️ UNCERTAIN</span></td><td style="color:var(--muted);font-size:.8rem;">Person is too small/blurry to assess reliably</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:28px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;">
+          <h3 style="font-size:.95rem;margin-bottom:12px;">🛠️ Tech Stack</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <span class="badge-pill">Ultralytics YOLO v11</span>
+            <span class="badge-pill">OpenCV 5</span>
+            <span class="badge-pill">FastAPI 0.162</span>
+            <span class="badge-pill">PyTorch</span>
+            <span class="badge-pill">Vanilla JS</span>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════════════════════════════════ */
+const PAGE_META = {
+  upload:    { title: 'Photo Upload Detection',  desc: 'Upload any image to detect ID card wearing status',      badge: '📤 Upload' },
+  camera:    { title: 'Live Camera Detection',   desc: 'Real-time webcam capture and ID card analysis',          badge: '📷 Camera' },
+  benchmark: { title: 'Benchmark Test Suite',    desc: 'Test the pipeline on built-in sample images',            badge: '📊 Benchmark' },
+  about:     { title: 'About & Architecture',    desc: 'System design, pipeline stages, and tech stack',         badge: '📖 About' },
+};
+
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  const btn = [...document.querySelectorAll('.nav-item')].find(b => b.getAttribute('onclick').includes("'" + id + "'"));
+  if (btn) btn.classList.add('active');
+  const m = PAGE_META[id];
+  document.getElementById('page-title').textContent = m.title;
+  document.getElementById('page-desc').textContent  = m.desc;
+  document.getElementById('page-badge').textContent = m.badge;
+  if (id === 'benchmark') loadSamples();
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════════════════════════════ */
+let toastTimer;
+function toast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = ''; }, 3200);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   HELPERS
+══════════════════════════════════════════════════════════════════ */
+function getParams() {
+  return {
+    person_conf: document.getElementById('sl-pc').value,
+    card_conf:   document.getElementById('sl-cc').value,
+    min_rel_h:   document.getElementById('sl-rh').value,
+    blur_thresh: document.getElementById('sl-bt').value,
+  };
+}
+
+function statusBadge(code) {
+  const map = {
+    WEARING_ID: ['s-detected',  '✅ Wearing ID Card'],
+    DETECTED:   ['s-detected',  '✅ Wearing ID Card'],
+    NO_CARD:    ['s-no_card',   '❌ No ID Card'],
+    UNCERTAIN:  ['s-uncertain', '⚠️ Uncertain'],
+  };
+  const [cls, lbl] = map[code] || ['s-uncertain', code];
+  return `<span class="status-badge ${cls}">${lbl}</span>`;
+}
+
+function fillTable(tbodyId, people) {
+  const tb = document.getElementById(tbodyId);
+  tb.innerHTML = '';
+  people.forEach(p => {
+    const reason = p.reason || '—';
+    const conf = p.card_conf !== null && p.card_conf !== undefined
+      ? (p.card_conf * 100).toFixed(0) + '%'
+      : '—';
+    tb.innerHTML += `<tr>
+      <td>Person ${p.id}</td>
+      <td>${statusBadge(p.status)}</td>
+      <td>${p.has_card ? '<span style="color:#4ade80;font-weight:700;">✅ Yes</span>' : '<span style="color:#f87171;">❌ No</span>'}</td>
+      <td>${conf}</td>
+      <td>${p.sharpness}</td>
+      <td>${(p.frame_cover * 100).toFixed(0)}%</td>
+      <td style="color:var(--muted);font-size:.78rem;">${reason}</td>
+    </tr>`;
+  });
+}
+
+function fillStats(prefix, data) {
+  document.getElementById(prefix + '-tp').textContent = data.total_people;
+  document.getElementById(prefix + '-dc').textContent = data.detected;
+  document.getElementById(prefix + '-nc').textContent = data.no_card;
+  document.getElementById(prefix + '-uc').textContent = data.uncertain;
+}
+
+function verdictHTML(data) {
+  const { total_people: tp, detected: dc, no_card: nc, uncertain: uc } = data;
+  if (tp === 0)
+    return `<div class="verdict v-gray"><div class="v-icon">🤷</div><div><h3>No Person Detected</h3><p>Make sure a person is visible in the frame.</p></div></div>`;
+  if (dc > 0 && nc === 0 && uc === 0)
+    return `<div class="verdict v-green"><div class="v-icon">✅</div><div><h3 style="color:#4ade80;">Wearing ID Card</h3><p>${dc} of ${tp} person(s) clearly wearing both lanyard and ID card.</p></div></div>`;
+  if (nc > 0 && dc === 0 && uc === 0)
+    return `<div class="verdict v-red"><div class="v-icon">❌</div><div><h3 style="color:#f87171;">No ID Card</h3><p>None of the ${nc} person(s) met the strict ID card + lanyard criteria (≥70%).</p></div></div>`;
+  if (uc > 0 && dc === 0 && nc === 0)
+    return `<div class="verdict v-yellow"><div class="v-icon">⚠️</div><div><h3 style="color:#facc15;">Uncertain</h3><p>${uc} person(s) blurred, far, tilted, or partially hidden.</p></div></div>`;
+  return `<div class="verdict v-yellow"><div class="v-icon">⚠️</div><div><h3 style="color:#facc15;">Mixed Results</h3><p>${dc} wearing ID · ${nc} no ID card · ${uc} uncertain.</p></div></div>`;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   HEALTH CHECK
+══════════════════════════════════════════════════════════════════ */
+async function checkHealth() {
+  try {
+    const r = await fetch('/health');
+    const d = await r.json();
+    const el = document.getElementById('modelStatus');
+    if (d.card_model) {
+      el.className = 'model-status ok';
+      el.innerHTML = '<span>✅</span> Custom ID model ready';
+    } else {
+      el.className = 'model-status err';
+      el.innerHTML = '<span>⚠️</span> Card model not found';
+    }
+  } catch {
+    document.getElementById('modelStatus').innerHTML = '<span>❌</span> Server unreachable';
+  }
+}
+checkHealth();
+
+/* ══════════════════════════════════════════════════════════════════
+   UPLOAD PAGE
+══════════════════════════════════════════════════════════════════ */
+const dropZone  = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+let lastUploadedFile = null;
+
+function rerunLastFile() {
+  if (lastUploadedFile) handleFile(lastUploadedFile);
+}
+
+async function handleFile(file) {
+  if (!file.type.match(/image\/(jpeg|png)/)) {
+    toast('Please upload a JPG or PNG image.', 'error'); return;
+  }
+  lastUploadedFile = file;
+
+  // Show original
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('origImg').src = e.target.result;
+    document.getElementById('origInfo').textContent =
+      `${file.name} · ${(file.size / 1024).toFixed(0)} KB`;
+  };
+  reader.readAsDataURL(file);
+
+  document.getElementById('uploadGrid').style.display = 'grid';
+  document.getElementById('uploadStats').style.display = 'none';
+  document.getElementById('resultPlaceholder').style.display = 'flex';
+  document.getElementById('resultImg').style.display = 'none';
+  document.getElementById('dlWrap').style.display = 'none';
+  document.getElementById('uploadSpinner').style.display = 'flex';
+
+  const fd = new FormData();
+  fd.append('file', file);
+  const p = getParams();
+  Object.entries(p).forEach(([k, v]) => fd.append(k, v));
+
+  try {
+    const resp = await fetch('/detect', { method: 'POST', body: fd });
+    if (!resp.ok) throw new Error(await resp.text());
+    const data = await resp.json();
+
+    document.getElementById('uploadSpinner').style.display = 'none';
+    document.getElementById('resultPlaceholder').style.display = 'none';
+
+    const src = 'data:image/jpeg;base64,' + data.image_b64;
+    const img  = document.getElementById('resultImg');
+    img.src = src; img.style.display = 'block';
+    document.getElementById('elapsedInfo').textContent = `⚡ ${data.elapsed_ms} ms`;
+
+    const dlLink = document.getElementById('dlLink');
+    dlLink.href = src; document.getElementById('dlWrap').style.display = 'block';
+
+    fillStats('u', data);
+    fillTable('uploadTable', data.people);
+    document.getElementById('uploadStats').style.display = 'block';
+    toast(`✅ Detection complete — ${data.total_people} person(s) found in ${data.elapsed_ms}ms`);
+  } catch (e) {
+    document.getElementById('uploadSpinner').style.display = 'none';
+    document.getElementById('resultPlaceholder').style.display = 'flex';
+    toast('Detection failed: ' + e.message, 'error');
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   CAMERA PAGE
+══════════════════════════════════════════════════════════════════ */
+let camStream = null;
+let liveTimer = null;
+let liveInFlight = false;
+const camSessionId = 'cam-' + Math.random().toString(36).slice(2, 10);
+
+async function startCamera() {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+    const video = document.getElementById('camVideo');
+    video.srcObject = camStream;
+    document.getElementById('camDot').classList.add('live');
+    document.getElementById('camStatus').textContent = 'Live';
+    document.getElementById('btnStart').disabled   = true;
+    document.getElementById('btnCapture').disabled = false;
+    document.getElementById('btnLive').disabled    = false;
+    document.getElementById('btnStop').disabled    = false;
+    toast('Camera started ▶', 'success');
+  } catch (e) {
+    toast('Cannot access camera: ' + e.message, 'error');
+  }
+}
+
+function stopLiveDetect() {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
+  const btn = document.getElementById('btnLive');
+  if (btn) btn.textContent = '🟢 Auto (3-Frame)';
+}
+
+function toggleLiveDetect() {
+  if (liveTimer) {
+    stopLiveDetect();
+    toast('Auto detection paused', 'success');
+    return;
+  }
+  document.getElementById('btnLive').textContent = '⏸ Pause Auto';
+  toast('Auto detection active (3-frame stability)', 'success');
+  liveTimer = setInterval(() => {
+    if (!liveInFlight && camStream) captureFrame(true);
+  }, 600);
+}
+
+function stopCamera() {
+  stopLiveDetect();
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  const fd = new FormData();
+  fd.append('session_id', camSessionId);
+  fetch('/camera/reset', { method: 'POST', body: fd }).catch(() => {});
+  const video = document.getElementById('camVideo');
+  video.srcObject = null;
+  document.getElementById('camDot').classList.remove('live');
+  document.getElementById('camStatus').textContent = 'Offline';
+  document.getElementById('btnStart').disabled   = false;
+  document.getElementById('btnCapture').disabled = true;
+  document.getElementById('btnLive').disabled    = true;
+  document.getElementById('btnStop').disabled    = true;
+  toast('Camera stopped', 'success');
+}
+
+async function captureFrame(stabilize = false) {
+  const video  = document.getElementById('camVideo');
+  if (!video.videoWidth || !video.videoHeight) return;
+  const canvas = document.getElementById('camCanvas');
+  canvas.width  = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+
+  if (!stabilize) {
+    document.getElementById('camPlaceholder').style.display = 'none';
+    document.getElementById('camResult').style.display      = 'none';
+    document.getElementById('camSpinner').style.display     = 'flex';
+    document.getElementById('camVerdict').style.display     = 'none';
+    document.getElementById('camStats').style.display       = 'none';
+    document.getElementById('camDlWrap').style.display      = 'none';
+  }
+
+  liveInFlight = true;
+  canvas.toBlob(async blob => {
+    if (!blob) { liveInFlight = false; return; }
+    const fd = new FormData();
+    fd.append('file', blob, 'capture.jpg');
+    fd.append('stabilize', stabilize ? 'true' : 'false');
+    fd.append('session_id', camSessionId);
+    const p = getParams();
+    Object.entries(p).forEach(([k, v]) => fd.append(k, v));
+
+    try {
+      const resp = await fetch('/detect', { method: 'POST', body: fd });
+      if (!resp.ok) throw new Error(await resp.text());
+      const data = await resp.json();
+
+      document.getElementById('camPlaceholder').style.display = 'none';
+      document.getElementById('camSpinner').style.display = 'none';
+      const src  = 'data:image/jpeg;base64,' + data.image_b64;
+      const img  = document.getElementById('camResult');
+      img.src = src; img.style.display = 'block';
+      document.getElementById('camElapsed').textContent = `⚡ ${data.elapsed_ms} ms`;
+
+      const dl = document.getElementById('camDlLink');
+      dl.href = src; document.getElementById('camDlWrap').style.display = 'flex';
+
+      document.getElementById('camVerdict').innerHTML  = verdictHTML(data);
+      document.getElementById('camVerdict').style.display = 'block';
+
+      fillStats('c', data);
+      fillTable('camTable', data.people);
+      document.getElementById('camStats').style.display = 'block';
+      if (!stabilize) toast(`✅ Frame analysed — ${data.elapsed_ms}ms`);
+    } catch (e) {
+      document.getElementById('camSpinner').style.display = 'none';
+      if (!stabilize) {
+        document.getElementById('camPlaceholder').style.display = 'flex';
+        toast('Detection failed: ' + e.message, 'error');
+      }
+    } finally {
+      liveInFlight = false;
+    }
+  }, 'image/jpeg', 0.92);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   BENCHMARK PAGE
+══════════════════════════════════════════════════════════════════ */
+let sampleList = [];
+
+async function loadSamples() {
+  try {
+    const r = await fetch('/samples');
+    const d = await r.json();
+    sampleList = d.samples;
+    renderBenchGrid(sampleList.map(s => ({ name: s, state: 'idle' })));
+  } catch {
+    document.getElementById('benchGrid').innerHTML =
+      '<p style="color:var(--muted);">Could not load samples. Is the server running?</p>';
+  }
+}
+
+function renderBenchGrid(items) {
+  const grid = document.getElementById('benchGrid');
+  grid.innerHTML = '';
+  if (!items.length) {
+    grid.innerHTML = '<p style="color:var(--muted);">No sample images found in sample_media/.</p>'; return;
+  }
+  items.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'bench-card'; card.id = 'bench-' + item.name;
+    card.innerHTML = `
+      <div style="aspect-ratio:4/3;background:var(--surface2);display:flex;align-items:center;justify-content:center;" id="bimg-${item.name}">
+        <span style="font-size:2rem;color:var(--muted);">🖼️</span>
+      </div>
+      <div class="bench-card-body">
+        <h4>${item.name}</h4>
+        <div class="result-row" id="bres-${item.name}">
+          <span style="color:var(--muted);font-size:.78rem;">Not tested yet</span>
+        </div>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+async function runAllBenchmarks() {
+  const btn = document.getElementById('btnBench');
+  btn.disabled = true; btn.textContent = '⏳ Running…';
+
+  for (const name of sampleList) {
+    await runOneSample(name);
+  }
+
+  btn.disabled = false; btn.innerHTML = '🚀 Run All Tests';
+  toast('All benchmark tests complete!', 'success');
+}
+
+async function runOneSample(name) {
+  const imgWrap = document.getElementById('bimg-' + name);
+  const resWrap = document.getElementById('bres-' + name);
+  imgWrap.innerHTML = '<div class="spinner" style="width:28px;height:28px;border-width:3px;"></div>';
+  resWrap.innerHTML = '<span style="color:var(--muted);font-size:.78rem;">Running…</span>';
+
+  const fd = new FormData();
+  fd.append('name', name);
+  const p = getParams();
+  Object.entries(p).forEach(([k, v]) => fd.append(k, v));
+
+  try {
+    const resp = await fetch('/detect/sample', { method: 'POST', body: fd });
+    const data = await resp.json();
+
+    imgWrap.innerHTML = `<img src="data:image/jpeg;base64,${data.image_b64}" style="width:100%;display:block;">`;
+    const badges = [];
+    if (data.detected  > 0) badges.push(`<span class="status-badge s-detected">✅ ${data.detected} Wearing</span>`);
+    if (data.no_card   > 0) badges.push(`<span class="status-badge s-no_card">❌ ${data.no_card} No Card</span>`);
+    if (data.uncertain > 0) badges.push(`<span class="status-badge s-uncertain">⚠️ ${data.uncertain} Uncertain</span>`);
+    if (!badges.length)     badges.push(`<span style="color:var(--muted);font-size:.78rem;">No people found</span>`);
+    badges.push(`<span style="color:var(--muted);font-size:.72rem;">⚡ ${data.elapsed_ms}ms</span>`);
+    resWrap.innerHTML = badges.join('');
+  } catch (e) {
+    imgWrap.innerHTML = '<span style="color:var(--red);padding:12px;">Error</span>';
+    resWrap.innerHTML = `<span style="color:var(--red);font-size:.78rem;">${e.message}</span>`;
+  }
+}
+</script>
+</body>
+</html>
+

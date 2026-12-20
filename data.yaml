@@ -1,0 +1,10 @@
+# YOLO Dataset Configuration for ID Card Wearing Detection
+# Class 0: id_card
+
+path: datasets/id_cards
+train: train/images
+val: valid/images
+test: test/images
+
+names:
+  0: id_card
